@@ -31,6 +31,7 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-4.1-mini' }}
       COLETA_URLS_JSON: ${{ vars.COLETA_URLS_JSON }}
       COLETA_RELATORIO_PATH: ${{ runner.temp }}/coleta-relatorio.json
       PYTHONIOENCODING: utf-8

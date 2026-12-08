@@ -195,8 +195,16 @@ test('fluxos integrados com HTTP, modelos, EJS, bcrypt, PDF e PostgreSQL tempor�
     await t.test('administrador revisa produto e grava autoria e especificações no banco', async () => {
         await db.query('INSERT INTO usuarios (nome, email, senha, is_admin) VALUES ($1, $2, $3, true)', ['admin', 'admin@teste.invalid', await bcrypt.hash(senha, 10)]);
         assert.equal((await admin.pedir('/login', { usuario: 'admin', senha })).status, 302);
+        await db.query('UPDATE products SET scrape_assessment = $1::jsonb WHERE id = $2', [JSON.stringify({
+            review_reasons: ['variant_conflict', '<script>'], result: { evidencias: { aro: 'aro 29 <script>alert(1)</script>' } }
+        }), pendente]);
         const revisao = await admin.pedir('/admin/revisao');
-        assert.equal(revisao.status, 200); verificarFormularios(await revisao.text());
+        const htmlRevisao = await revisao.text();
+        assert.equal(revisao.status, 200); verificarFormularios(htmlRevisao);
+        assert.match(htmlRevisao, /Especificação conflita com a variante selecionada/);
+        assert.match(htmlRevisao, /Trechos usados para extrair/);
+        assert.ok(htmlRevisao.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+        assert.ok(!htmlRevisao.includes('<script>alert(1)</script>'));
         assert.equal((await admin.pedir('/admin/revisao/' + pendente + '/aprovar', { categoria: 'guidao', fabricante: 'Fabricante', specsTexto: 'aro: 29' })).status, 302);
         const { rows: [produto] } = await db.query('SELECT * FROM products WHERE id = $1', [pendente]);
         assert.equal(produto.needs_review, false); assert.equal(produto.manufacturer, 'Fabricante');

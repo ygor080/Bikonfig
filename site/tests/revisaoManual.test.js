@@ -67,3 +67,16 @@ test('specs digitadas no formato anterior continuam válidas e campo vazio signi
     await controller.aprovarProduto(req, { redirect() {} });
     assert.equal(JSON.stringify(dados.specs), '{}');
 });
+
+
+test('revisão explica motivos conhecidos sem renderizar códigos arbitrários', async () => {
+    let view;
+    const controller = carregar('../controllers/adminController.js', {
+        '../models/produtoModel': {
+            listarParaRevisao: async () => [{ specs: {}, analise_coleta: { review_reasons: ['variant_conflict', 'variant_conflict', '<script>'] } }],
+            listarCategoriasFlat: async () => []
+        }
+    });
+    await controller.exibirRevisao({ session: { user: { id: 'admin' } }, query: {} }, { render: (_, data) => { view = data; } });
+    assert.deepEqual(Array.from(view.produtos[0].motivosRevisao), ['Especificação conflita com a variante selecionada']);
+});

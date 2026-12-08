@@ -414,3 +414,9 @@ CREATE TABLE IF NOT EXISTS recuperacoes_senha (
 CREATE INDEX IF NOT EXISTS idx_recuperacoes_usuario ON recuperacoes_senha(usuario_id, criado_em DESC);
 ALTER TABLE recuperacoes_senha ENABLE ROW LEVEL SECURITY;
 COMMIT;
+
+-- Auditoria da classificação automática (043)
+BEGIN;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS scrape_assessment JSONB NOT NULL DEFAULT '{}'::jsonb;
+COMMENT ON COLUMN products.scrape_assessment IS 'Última análise automática: modelo, hash da entrada, evidências e motivos de revisão. Não substitui a aprovação manual.';
+COMMIT;

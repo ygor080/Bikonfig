@@ -38,11 +38,13 @@ Uso -- subir a API pro front-end:
 """
 
 import argparse
+import os
 import json
 from datetime import datetime, timezone
 import re
 import time
 import random
+from pathlib import Path
 from urllib.parse import urljoin, urlparse, urlencode
 from urllib.robotparser import RobotFileParser
 
@@ -52,15 +54,22 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
 import db
+from importacao_json import load_saved_pages, ImportacaoJSONError
 from sites_config import get_profile
-from ai_categorizer import categorize_product, CONFIDENCE_THRESHOLD
+from ai_categorizer import categorize_product, CONFIDENCE_THRESHOLD, MODEL_NAME, CATEGORIAS_VALIDAS
+from spec_evidence import validate_categorization
+from classificacao import CategorizationError, AI_ERROR_CODES, input_fingerprint, assessment
+from relatorio_coleta import RunReport
+from run_scheduled_scrape import run_manual
 from product_identity import normalize_product_url, deduplicate_products
+from http_coleta import get_response, ColetaHTTPError, USER_AGENT
 from product_context import prepare_product_context
 
 load_dotenv()
 
-USER_AGENT = "BikonfigBot/1.0 (+https://seusite.com/sobre-o-bot; contato@seusite.com)"
 MIN_DELAY = 2.0
 MAX_DELAY = 5.0
 SHOPIFY_PAGE_SIZE = 250
@@ -113,7 +122,7 @@ def fetch_html(url: str, requires_js: bool) -> str:
         resp.raise_for_status()
         return resp.text
 
-def collect_products_shopify(url: str, profile: dict | None = None) -> list[dict]:
+def collect_products_shopify(url: str, profile: dict | None = None, saved_pages=None) -> list[dict]:
     """
     Coleta TODOS os produtos de uma coleção Shopify usando o endpoint JSON
     público, paginando automaticamente até a API devolver uma lista vazia.
@@ -138,22 +147,30 @@ def collect_products_shopify(url: str, profile: dict | None = None) -> list[dict
     page = 1
 
     while True:
+        if page > 100:
+            raise RuntimeError("pagination_limit")
         json_url = (
             f"{base}/collections/{handle}/products.json"
             f"?limit={SHOPIFY_PAGE_SIZE}&page={page}"
         )
-        resp = requests.get(json_url, headers={"User-Agent": USER_AGENT}, timeout=15)
-
-        if resp.status_code == 404:
-            raise RuntimeError(
-                f"{base} não expõe o endpoint JSON público de produtos "
-                f"(404 em {json_url}). Configure essa loja como "
-                f"platform='custom_html' em sites_config.py."
-            )
-        resp.raise_for_status()
-
-        batch = resp.json().get("products", [])
-        price_observed_at = datetime.now(timezone.utc).isoformat()
+        if saved_pages is not None:
+            if page > len(saved_pages):
+                break
+            batch = saved_pages[page - 1]['products']
+            price_observed_at = saved_pages[page - 1]['observed_at']
+        else:
+            resp = get_response(json_url, request_get=requests.get)
+            try:
+                batch = resp.json().get("products", [])
+                if not isinstance(batch, list):
+                    raise ValueError()
+            except (ValueError, AttributeError):
+                raise ColetaHTTPError("invalid_json") from None
+            finally:
+                close = getattr(resp, 'close', None)
+                if close:
+                    close()
+            price_observed_at = datetime.now(timezone.utc).isoformat()
         if not batch:
             break
 
@@ -208,13 +225,21 @@ def collect_products_shopify(url: str, profile: dict | None = None) -> list[dict
                     "product_url": normalize_product_url(f"{base}/products/{prod['handle']}?{urlencode({'variant': variant_id})}"),
                 })
 
-        print(f"  ...página {page}: +{len(batch)} produtos (total: {len(products)})")
+        event = {"event":"page", "page":page, "total":len(products)}
+        if saved_pages is not None:
+            file_name = saved_pages[page - 1].get('file_name', f'arquivo {page}')
+            event.update(file_name=file_name, files_total=len(saved_pages))
+            print(f"Arquivo {page}/{len(saved_pages)}: {file_name} (+{len(batch)} produtos; {len(products)} variantes acumuladas)",flush=True)
+        else:
+            print(f"Página HTTP {page}: +{len(batch)} produtos ({len(products)} variantes acumuladas)",flush=True)
+        print('BIKONFIG_PROGRESS ' + json.dumps(event), flush=True)
 
-        if len(batch) < SHOPIFY_PAGE_SIZE:
+        if saved_pages is None and len(batch) < SHOPIFY_PAGE_SIZE:
             break
 
         page += 1
-        time.sleep(random.uniform(0.5, 1.2))
+        if saved_pages is None:
+            time.sleep(random.uniform(MIN_DELAY, MAX_DELAY))
 
     return deduplicate_products(products)
 
@@ -323,88 +348,108 @@ def collect_products_custom_html(url: str, profile: dict) -> list[dict]:
 
     return deduplicate_products(products)
 
-def scrape_and_store(url: str) -> int:
+def scrape_and_store(url: str, json_files=None, reanalyze=False) -> int:
     domain = urlparse(url).netloc
     profile = get_profile(domain)
     platform = profile.get("platform", "custom_html")
-
-    if not robots_allows(url):
-        raise PermissionError(
-            f"robots.txt não permite acessar {url}. Confirme a autorização da loja."
-        )
+    saved_pages = None
+    if json_files is not None:
+        if platform != 'shopify':
+            raise ValueError('A importação JSON aceita somente perfis Shopify.')
+        saved_pages = load_saved_pages(json_files)
+        print('Importação local: somente os arquivos informados, sem consultar a loja.', flush=True)
+    elif not robots_allows(url):
+        raise PermissionError('Coleta não autorizada para esta origem.')
 
     conn = db.get_connection()
-    source_id = db.get_or_create_source(conn, domain, profile["display_name"])
-
-    if platform == "shopify":
-        print(f"Coletando via API Shopify: {domain}")
-        raw_products = collect_products_shopify(url, profile)
-    elif platform == "custom_html":
-        raw_products = collect_products_custom_html(url, profile)
-    else:
-        raise ValueError(
-            f"platform '{platform}' desconhecida para o domínio '{domain}'. "
-            f"Use 'shopify' ou 'custom_html' em sites_config.py."
-        )
-
-    raw_products = deduplicate_products(raw_products)
-    existing_conflicts = db.reconcile_product_urls(conn, source_id)
-    print(f"Encontrados {len(raw_products)} produtos/variantes em {domain}")
-    saved_count = 0
-
-    for item in raw_products:
-        name = item["name"]
-        if not name:
-            continue
-
-        db.save_raw_scrape(
-            conn, source_id, item["product_url"], name,
-            item["raw_price_text"], item["image_url"],
-            raw_description=item.get('description', ''),
-            raw_attributes=item.get('technical_attributes') or {},
-            raw_variant_options=item.get('variant_options') or {},
-        )
-
-        ai_result = categorize_product(name, description=item.get('description', ''),
-            technical_attributes=item.get('technical_attributes') or {}, variant_options=item.get('variant_options') or {})
-        needs_review = (ai_result["confianca"] < CONFIDENCE_THRESHOLD
-                        or item.get("identity_conflict", False) or item["product_url"] in existing_conflicts
-                        or item.get('context_incomplete', False) or ai_result.get('requires_review', False))
-
-        db.upsert_product(
-            conn,
-            source_id=source_id,
-            name=name,
-            product_url=item["product_url"],
-            image_url=item["image_url"],
-            price=item["price"],
-            price_observed_at=item.get('price_observed_at'),
-            category_slug=ai_result["categoria"],
-            specs=ai_result["specs"],
-            ai_confidence=ai_result["confianca"],
-            needs_review=needs_review,
-            is_optional=ai_result["opcional"],
-            manufacturer=item.get("manufacturer"),
-            in_stock=item.get("in_stock"),
-            external_product_id=item.get("external_product_id"),
-            external_variant_id=item.get("external_variant_id"),
-            sku=item.get("sku"),
-            variant_title=item.get("variant_title"),
-            variant_options=item.get("variant_options"),
-            force_review=bool(item.get('identity_conflict') or item['product_url'] in existing_conflicts),
-        )
-
-        flag = "⚠ revisar" if needs_review else "✓"
-        opcional_flag = " (opcional)" if ai_result["opcional"] else ""
-        print(f"  {flag} {name[:50]:50} -> {ai_result['categoria']}{opcional_flag} "
-              f"(confiança {ai_result['confianca']:.2f})")
-
-        saved_count += 1
-
-        time.sleep(0.3)
-
-    conn.close()
-    return saved_count
+    report = RunReport(domain, 'arquivo' if saved_pages is not None else 'http')
+    status = 'failed'
+    try:
+        db.ensure_scraper_schema(conn)
+        if platform == 'shopify':
+            print(f"Lendo produtos Shopify: {domain}", flush=True)
+            raw_products = (collect_products_shopify(url, profile, saved_pages=saved_pages)
+                            if saved_pages is not None else collect_products_shopify(url, profile))
+        elif platform == 'custom_html':
+            raw_products = collect_products_custom_html(url, profile)
+        else:
+            raise ValueError('Plataforma de coleta não suportada.')
+        print('BIKONFIG_PROGRESS ' + json.dumps({'event':'phase','phase':'consolidating'}),flush=True)
+        print('Leitura dos arquivos/páginas concluída. Consolidando variantes...',flush=True)
+        raw_products = deduplicate_products(raw_products)
+        if not raw_products:
+            raise RuntimeError('empty_collection')
+        print(f"{len(raw_products)} variantes únicas. Conferindo identidades no banco...",flush=True)
+        print('BIKONFIG_PROGRESS ' + json.dumps({'event':'phase','phase':'database_check'}),flush=True)
+        source_id = db.get_or_create_source(conn, domain, profile['display_name'])
+        existing_conflicts = db.reconcile_product_urls(conn, source_id)
+        print('Conferência concluída. Iniciando classificação e gravação dos itens...',flush=True)
+        print('BIKONFIG_PROGRESS ' + json.dumps({'event':'phase','phase':'classifying'}),flush=True)
+        saved_count, failures, consecutive_failures = 0, 0, 0
+        for item_index, item in enumerate(raw_products, 1):
+            name = item['name']
+            if not name:
+                continue
+            print(f"Processando {item_index}/{len(raw_products)}: {name[:100]}",flush=True)
+            print('BIKONFIG_PROGRESS ' + json.dumps({'event':'processing','count':item_index,'total':len(raw_products),'name':name[:100]}),flush=True)
+            db.save_raw_scrape(conn, source_id, item['product_url'], name,
+                item['raw_price_text'], item['image_url'], raw_description=item.get('description',''),
+                raw_attributes=item.get('technical_attributes') or {}, raw_variant_options=item.get('variant_options') or {})
+            fingerprint = input_fingerprint(item, MODEL_NAME)
+            cached = None if reanalyze else db.get_cached_assessment(conn, source_id,
+                item['product_url'], item.get('external_variant_id'), fingerprint)
+            try:
+                if cached and isinstance(cached.get('result'), dict):
+                    context = prepare_product_context(item.get('description',''),item.get('technical_attributes'),item.get('variant_options'))
+                    ai_result = validate_categorization(cached['result'], name, context, CATEGORIAS_VALIDAS)
+                    ai_result['review_reasons'] = sorted(set(ai_result.get('review_reasons',[])) | set(cached['result'].get('review_reasons',[])))
+                    ai_result['requires_review'] = bool(ai_result.get('requires_review') or cached['result'].get('requires_review'))
+                else:
+                    ai_result = categorize_product(name, description=item.get('description',''),
+                        technical_attributes=item.get('technical_attributes') or {}, variant_options=item.get('variant_options') or {})
+            except CategorizationError as error:
+                failures += 1
+                consecutive_failures += 1
+                report.item(name, 'error', [error.code])
+                print('BIKONFIG_PROGRESS ' + json.dumps({'event':'item_error','code':error.code}), flush=True)
+                if error.fatal or consecutive_failures >= 3:
+                    raise RuntimeError(error.code) from None
+                continue
+            consecutive_failures = 0
+            diagnostic = assessment(item, ai_result, MODEL_NAME, fingerprint,
+                bool(item.get('identity_conflict') or item['product_url'] in existing_conflicts))
+            needs_review = bool(diagnostic['review_reasons'] or ai_result.get('requires_review'))
+            db.upsert_product(conn, source_id=source_id, name=name, product_url=item['product_url'],
+                image_url=item['image_url'], price=item['price'], price_observed_at=item.get('price_observed_at'),
+                category_slug=ai_result['categoria'], specs=ai_result['specs'], ai_confidence=ai_result['confianca'],
+                needs_review=needs_review, is_optional=ai_result['opcional'], manufacturer=item.get('manufacturer'),
+                in_stock=item.get('in_stock'), external_product_id=item.get('external_product_id'),
+                external_variant_id=item.get('external_variant_id'), sku=item.get('sku'), variant_title=item.get('variant_title'),
+                variant_options=item.get('variant_options'), scrape_assessment=diagnostic,
+                force_review=bool(item.get('identity_conflict') or item['product_url'] in existing_conflicts))
+            needs_review = bool(diagnostic['review_reasons'] or ai_result.get('requires_review'))
+            saved_count += 1
+            report.item(name, 'review' if needs_review else 'saved', diagnostic['review_reasons'], bool(cached))
+            print('BIKONFIG_PROGRESS ' + json.dumps({'event':'saved','name':name,'count':saved_count,
+                'total':len(raw_products),'review_reasons':diagnostic['review_reasons'],'cached':bool(cached)}), flush=True)
+        print(f"Resumo: {saved_count} salvos, {report.data['review']} para revisão, {failures} falhas de IA.", flush=True)
+        if failures:
+            status = 'partial'
+            raise RuntimeError('classification_partial')
+        status = 'success'
+        return saved_count
+    except KeyboardInterrupt:
+        status = 'interrupted'
+        print('Interrompido. Os produtos já confirmados permanecem salvos.', flush=True)
+        raise
+    finally:
+        try:
+            conn.close()
+        finally:
+            try:
+                report.finish(status)
+            except OSError:
+                print('Não foi possível gravar o relatório local.', flush=True)
 
 app = FastAPI(title="Bikonfig API")
 
@@ -514,14 +559,44 @@ def health_check():
 def main():
     parser = argparse.ArgumentParser(description="Scraper multi-site do Bikonfig")
     parser.add_argument("--url", required=True, help="URL da página/coleção de produtos")
+    parser.add_argument("--arquivo-json", nargs="+", help="Páginas JSON salvas no navegador, todas da coleção indicada em --url")
+    parser.add_argument("--reanalisar", action="store_true", help="Ignora análises anteriores e chama a IA novamente")
     args = parser.parse_args()
 
+    args.url = normalize_product_url(args.url)
+    get_profile(urlparse(args.url).netloc)
     print(f"Coletando: {args.url}")
-    count = scrape_and_store(args.url)
+    try:
+        collect = lambda: scrape_and_store(args.url, json_files=args.arquivo_json, reanalyze=args.reanalisar)
+        count = collect() if os.environ.get('BIKONFIG_PARENT_RUN') == '1' else run_manual(args.url, collect, db)
+    except ImportacaoJSONError as error:
+        parser.error(str(error))
+    except (FileNotFoundError, PermissionError):
+        if args.arquivo_json:
+            parser.error("Arquivo não encontrado ou sem permissão de leitura. Confira o caminho do JSON.")
+        raise
     print(f"\n{count} produtos processados e salvos no PostgreSQL.")
     print('BIKONFIG_RESULT ' + json.dumps({'products': count}))
 
     time.sleep(random.uniform(MIN_DELAY, MAX_DELAY))
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ColetaHTTPError as error:
+        print("BIKONFIG_ERROR " + json.dumps({"code": error.code}), flush=True)
+        raise SystemExit(1)
+    except KeyboardInterrupt:
+        raise SystemExit(130)
+    except Exception as error:
+        known = AI_ERROR_CODES | {'schema_043_required','classification_partial','empty_collection','stale_source_data','pagination_limit','scrape_busy','database_timeout','database_busy'}
+        database_codes = {'57014':'database_timeout','55P03':'database_busy'}
+        code = database_codes.get(getattr(error,'sqlstate',None)) or (str(error) if str(error) in known else 'scraper_failed')
+        print('BIKONFIG_ERROR ' + json.dumps({'code':code}),flush=True)
+        if code in ('database_timeout','database_busy'):
+            print('O banco excedeu o tempo de consulta ou está ocupado. Nenhuma espera indefinida será mantida.',flush=True)
+        if code == 'scrape_busy':
+            print('Já existe uma coleta ou importação em andamento. Aguarde sua conclusão.',flush=True)
+        if code == 'schema_043_required':
+            print('Execute database/migrations/043_auditoria_scraper.sql antes da coleta.',flush=True)
+        raise SystemExit(1)

@@ -45,3 +45,6 @@ backups/
 *.dump.enc
 *.dump.enc.json
 *.backup
+
+# Páginas públicas baixadas para importação local
+pedalokos-pagina*.json

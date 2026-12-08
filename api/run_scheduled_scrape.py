@@ -8,12 +8,16 @@ import os
 import subprocess
 import sys
 import time
+import threading
 import uuid
 from pathlib import Path
 from urllib.parse import urlparse
 
 from product_identity import normalize_product_url
 from sites_config import get_profile
+from http_coleta import ERROR_CODES
+from classificacao import AI_ERROR_CODES
+ERROR_CODES = ERROR_CODES | AI_ERROR_CODES | {"schema_043_required", "classification_partial", "stale_source_data", "pagination_limit", "scrape_busy", "database_timeout", "database_busy"}
 
 API_DIR = Path(__file__).resolve().parent
 LOCK_KEY = 'bikonfig:scheduled-scrape'
@@ -65,13 +69,85 @@ class RunLedger:
 
 
 def collect_source(target, timeout):
-    result = subprocess.run([sys.executable, str(API_DIR / 'scraper.py'), '--url', target],
-                            cwd=str(API_DIR), timeout=timeout, capture_output=True, text=True, encoding='utf-8',
-                            env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
-    # Não republicar stderr bruto de serviços que podem conter informações de conexão.
-    if result.returncode:
-        raise RuntimeError('scraper_failed')
-    lines = [line for line in result.stdout.splitlines() if line.startswith('BIKONFIG_RESULT ')]
+    command = [sys.executable, '-u', str(API_DIR / 'scraper.py'), '--url', target]
+    print(f"Iniciando coleta: {urlparse(target).hostname}", flush=True)
+    lines = []
+    failure_code = None
+    expired = threading.Event()
+    # Somente eventos explícitos de progresso são publicados; erros brutos ficam privados.
+    with subprocess.Popen(command, cwd=str(API_DIR), stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, text=True, encoding='utf-8',
+                          errors='replace', env={**os.environ, 'PYTHONIOENCODING': 'utf-8', 'BIKONFIG_PARENT_RUN': '1'}) as child:
+        def stop():
+            if child.poll() is not None:
+                return
+            expired.set()
+            try:
+                child.kill()
+            except OSError:
+                pass
+        timer = threading.Timer(timeout, stop)
+        timer.daemon = True
+        timer.start()
+        try:
+            for line in child.stdout:
+                if line.startswith('BIKONFIG_RESULT '):
+                    lines = [line]
+                elif line.startswith('BIKONFIG_ERROR '):
+                    try:
+                        code = json.loads(line.split(' ', 1)[1]).get('code')
+                        if code in ERROR_CODES:
+                            failure_code = code
+                    except (ValueError, TypeError, AttributeError):
+                        pass
+                elif line.startswith('BIKONFIG_PROGRESS '):
+                    try:
+                        event = json.loads(line.split(' ', 1)[1])
+                        if event.get('event') == 'phase':
+                            phases = {'consolidating':'Consolidando variantes...', 'database_check':'Conferindo identidades no banco...', 'classifying':'Iniciando classificação e gravação...'}
+                            if event.get('phase') in phases:
+                                print(phases[event['phase']],flush=True)
+                        elif event.get('event') == 'processing':
+                            name = ''.join(c for c in str(event['name'])[:100] if c.isprintable())
+                            print(f"Processando {int(event['count'])}/{int(event['total'])}: {name}",flush=True)
+                        elif event.get('event') == 'summary':
+                            print(f"Resumo dos itens: {int(event['saved'])} salvos, {int(event['review'])} para revisão, {int(event['failures'])} falhas. Relatório em .cache/coletas.",flush=True)
+                        elif event.get('event') == 'item_error' and event.get('code') in AI_ERROR_CODES:
+                            print('Falha de IA no item: ' + event['code'],flush=True)
+                        elif event.get('event') == 'retry':
+                            print(f"HTTP 429: aguardando {int(event['seconds'])}s para a tentativa {int(event['attempt'])}/3.", flush=True)
+                            if event.get('marker') == 'local_rate_limited':
+                                print('Resposta: local_rate_limited (origem da restrição ainda não confirmada).', flush=True)
+                        elif event.get('event') == 'http_error' and event.get('code') in ERROR_CODES:
+                            print('Diagnóstico HTTP: ' + event['code'], flush=True)
+                            if event.get('retry_after') is not None:
+                                print(f"Aguardar pelo menos {int(event['retry_after'])}s antes de nova consulta.", flush=True)
+                        elif event.get('event') == 'page':
+                            if event.get('file_name'):
+                                file_name = ''.join(c for c in str(event['file_name'])[:150] if c.isprintable())
+                                print(f"Arquivo {int(event['page'])}/{int(event['files_total'])}: {file_name} ({int(event['total'])} variantes acumuladas)",flush=True)
+                            else:
+                                print(f"Página {int(event['page'])}: {int(event['total'])} variantes encontradas",flush=True)
+                        elif event.get('event') == 'saved':
+                            name = ''.join(c for c in str(event['name'])[:100] if c.isprintable())
+                            print(f"Salvo {int(event['count'])}/{int(event['total'])}: {name}", flush=True)
+                            reasons = event.get('review_reasons', [])
+                            if isinstance(reasons,list) and reasons:
+                                print('  Revisão: ' + ', '.join(r for r in reasons if isinstance(r,str) and r.replace('_','').isalnum())[:400],flush=True)
+                            if event.get('cached') is True:
+                                print('  Análise anterior reaproveitada.',flush=True)
+                    except (ValueError, TypeError, KeyError, AttributeError):
+                        pass
+            child.wait()
+        finally:
+            timer.cancel()
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+        if expired.is_set():
+            raise subprocess.TimeoutExpired(command, timeout)
+        if child.returncode:
+            raise RuntimeError(failure_code or 'scraper_failed')
     if not lines:
         raise ValueError('missing_result')
     count = json.loads(lines[-1].split(' ', 1)[1])['products']
@@ -102,21 +178,61 @@ def run_targets(targets, collect, ledger, timeout=900, budget=2700, clock=time.m
             ledger.finish(run_id, 'success', products=count)
             if report is not None:
                 report.append({'fonte': urlparse(target).hostname, 'status': 'success', 'produtos': count})
-            print(f'Coleta concluída: {target} ({count} produtos/variantes)')
+            print(f'Coleta concluída: {target} ({count} produtos/variantes)', flush=True)
+        except KeyboardInterrupt:
+            ledger.finish(run_id, 'error', error_code='interrupted')
+            print('Coleta interrompida pelo operador; itens confirmados foram preservados.',flush=True)
+            raise
         except subprocess.TimeoutExpired:
             ledger.finish(run_id, 'error', error_code='timeout')
+            print('Coleta interrompida: limite de tempo atingido.', flush=True)
             if report is not None:
                 report.append({'fonte': urlparse(target).hostname, 'status': 'error', 'codigo': 'timeout'})
             failed = True
         except Exception as error:
-            known_errors = {'scraper_failed', 'missing_result', 'invalid_result', 'empty_collection'}
+            known_errors = {'scraper_failed', 'missing_result', 'invalid_result', 'empty_collection'} | ERROR_CODES
             code = str(error) if str(error) in known_errors else type(error).__name__
             ledger.finish(run_id, 'error', error_code=code)
+            print(f'Coleta falhou: {code}. Consulte /admin/coletas.', flush=True)
             if report is not None:
                 report.append({'fonte': urlparse(target).hostname, 'status': 'error', 'codigo': code})
             failed = True
         # Itens gravados antes de uma falha continuam no banco; falha não informa zero itens.
     return 1 if failed else 0
+
+
+def run_manual(target, collect, database):
+    """O comando direto compartilha lease e histórico com o agendador."""
+    conn = database.get_connection()
+    conn.autocommit = True
+    ledger = RunLedger(conn)
+    owner, acquired, run_id = str(uuid.uuid4()), False, None
+    try:
+        database.ensure_scraper_schema(conn)
+        acquired = ledger.acquire(owner)
+        if not acquired:
+            raise RuntimeError('scrape_busy')
+        run_id = ledger.start(target)
+        try:
+            count = collect()
+            if isinstance(count,bool) or not isinstance(count,int) or count <= 0:
+                raise RuntimeError('invalid_result')
+        except KeyboardInterrupt:
+            ledger.finish(run_id, 'error', error_code='interrupted')
+            raise
+        except Exception as error:
+            codes = ERROR_CODES | {'scraper_failed', 'empty_collection', 'invalid_result'}
+            code = str(error) if str(error) in codes else 'scraper_failed'
+            ledger.finish(run_id, 'error', error_code=code)
+            raise
+        ledger.finish(run_id, 'success', products=count)
+        return count
+    finally:
+        try:
+            if acquired:
+                ledger.release(owner)
+        finally:
+            conn.close()
 
 
 def write_report(report):

@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from run_scheduled_scrape import load_targets
 from sites_config import get_profile
+from http_coleta import USER_AGENT
 
 
 class SameHostRedirect(HTTPRedirectHandler):
@@ -24,7 +25,7 @@ def preview(target, fetch=None):
     endpoint = target.split('?', 1)[0].rstrip('/') + '/products.json?limit=3&page=1'
     if fetch is None:
         def fetch(url):
-            request = Request(url, headers={'User-Agent': 'BikonfigBot/1.0', 'Accept': 'application/json'})
+            request = Request(url, headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'})
             with build_opener(SameHostRedirect).open(request, timeout=20) as response:
                 raw = response.read(1024 * 1024 + 1)
                 if len(raw) > 1024 * 1024:

@@ -1,4 +1,8 @@
 import json
+import io
+import tempfile
+from pathlib import Path
+from contextlib import redirect_stdout
 import os
 import subprocess
 import sys
@@ -51,7 +55,15 @@ class ScheduledScrapeTests(unittest.TestCase):
         for returncode, output, expected in [(0, 'BIKONFIG_RESULT {"products": 3}', 3),
                                             (0, 'no result', None), (1, 'error', None),
                                             (0, 'BIKONFIG_RESULT {"products": 0}', None)]:
-            with patch.object(job.subprocess, 'run', return_value=types.SimpleNamespace(returncode=returncode, stdout=output)) as run:
+            class Child:
+                def __init__(self):
+                    self.returncode = returncode
+                    self.stdout = io.StringIO(output)
+                def __enter__(self): return self
+                def __exit__(self, *args): self.stdout.close()
+                def wait(self): return self.returncode
+                def poll(self): return self.returncode
+            with patch.object(job.subprocess, 'Popen', return_value=Child()) as run:
                 if expected:
                     self.assertEqual(job.collect_source(TARGET, 10), expected)
                 else:
@@ -59,7 +71,32 @@ class ScheduledScrapeTests(unittest.TestCase):
                         job.collect_source(TARGET, 10)
                 self.assertIsInstance(run.call_args.args[0], list)
                 self.assertNotIn('shell', run.call_args.kwargs)
-                self.assertEqual(run.call_args.kwargs['timeout'], 10)
+                self.assertIn('-u', run.call_args.args[0])
+                self.assertEqual(run.call_args.kwargs['stderr'], subprocess.DEVNULL)
+
+    def test_live_progress_arrives_before_child_finishes_and_timeout_stops_child(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / 'scraper.py'
+            script.write_text("import time\nprint('BIKONFIG_PROGRESS {\"event\":\"saved\",\"count\":1,\"total\":2,\"name\":\"Quadro\"}', flush=True)\nprint('private-error-must-not-appear', flush=True)\ntime.sleep(5)\n", encoding='utf-8')
+            class Output(io.StringIO):
+                def write(self, text):
+                    if 'Salvo 1/2' in text:
+                        marker.touch()
+                    return super().write(text)
+            marker = Path(folder) / 'received'
+            output = Output()
+            with patch.object(job, 'API_DIR', Path(folder)), redirect_stdout(output):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    job.collect_source(TARGET, 1)
+            self.assertTrue(marker.exists())
+            self.assertNotIn('private-error', output.getvalue())
+
+    def test_operator_interruption_is_recorded_before_propagating(self):
+        ledger = MemoryLedger()
+        def interrupted(*args): raise KeyboardInterrupt()
+        with self.assertRaises(KeyboardInterrupt):
+            job.run_targets([TARGET], interrupted, ledger)
+        self.assertEqual(ledger.finished, [(1, 'error', None, 'interrupted')])
 
     def test_database_log_and_lease_use_parameters_and_release_only_their_owner(self):
         queries = []

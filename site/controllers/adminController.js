@@ -29,6 +29,23 @@ function specsParaTexto(specs) {
     return Object.entries(specs).map(([chave, valor]) => `${chave}: ${JSON.stringify(valor)}`).join('\n');
 }
 
+const motivosAnalise = Object.freeze({
+    low_confidence: 'Classificação com confiança baixa',
+    incomplete_context: 'Descrição ou atributos incompletos',
+    invalid_category: 'Categoria retornada inválida',
+    invalid_confidence: 'Nota de confiança inválida',
+    invalid_optional: 'Indicação de item opcional inválida',
+    invalid_specs: 'Formato das especificações inválido',
+    invalid_spec_or_evidence: 'Especificação sem evidência válida',
+    evidence_not_in_source: 'Trecho de evidência não encontrado no anúncio',
+    value_not_in_evidence: 'Medida ou valor sem confirmação no trecho citado',
+    variant_conflict: 'Especificação conflita com a variante selecionada',
+    identity_conflict: 'Identidade do produto exige conferência',
+    invalid_price: 'Preço ausente ou inválido',
+    old_specs_unconfirmed: 'Especificações antigas sem confirmação na nova análise',
+    missing_category: 'Categoria não encontrada no banco'
+});
+
 const adminController = {
     exibirRevisao: async (req, res) => {
         const [produtos, categorias] = await Promise.all([
@@ -41,7 +58,10 @@ const adminController = {
 
         const produtosComTexto = produtos.map(p => ({
             ...p,
-            specsTexto: specsParaTexto(p.specs)
+            specsTexto: specsParaTexto(p.specs),
+            motivosRevisao: Array.isArray(p.analise_coleta?.review_reasons)
+                ? [...new Set(p.analise_coleta.review_reasons)].filter(c => Object.hasOwn(motivosAnalise, c)).map(c => motivosAnalise[c]) : [],
+            evidenciasRevisao: Object.entries(p.analise_coleta?.result?.evidencias || {}).filter(([chave,trecho]) => /^[a-z][a-z0-9_]{0,79}$/.test(chave) && typeof trecho === 'string').slice(0,30).map(([chave,trecho]) => ({ chave, trecho: trecho.slice(0,1000) }))
         }));
 
         res.render('admin-revisao', {

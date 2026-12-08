@@ -73,6 +73,22 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(result["variant_title"], "M")
         self.assertEqual(result["name"], "Quadro — M")
 
+    def test_reconcile_does_not_rewrite_already_correct_products(self):
+        calls=[]
+        row={'id':'ok','name':'Pneu','product_url':'https://loja.test/p','canonical_url':'https://loja.test/p',
+             'external_variant_id':'10','duplicate_of':None,'needs_review':False}
+        class Cursor:
+            def __enter__(self):return self
+            def __exit__(self,*a):pass
+            def execute(self,sql,params):calls.append(sql)
+            def fetchall(self):return [row]
+            def executemany(self,*a):self_outer.fail('não regravar registro sem mudanças')
+        self_outer=self
+        scope=functions('db.py',['reconcile_product_urls'],{})
+        self.assertEqual(scope['reconcile_product_urls'](types.SimpleNamespace(cursor=Cursor,commit=lambda:None),1),set())
+        self.assertTrue(any('statement_timeout' in sql for sql in calls))
+        self.assertFalse(any(sql.lstrip().startswith('UPDATE') for sql in calls))
+
     def test_existing_url_duplicates_are_archived_without_deleting_saved_links_or_history(self):
         rows = [
             {"id": "old-tracking", "product_url": "https://loja.test/p?utm_source=a", "name": "Quadro", "external_variant_id": None},
@@ -87,6 +103,8 @@ class IdentityTests(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *a): pass
             def execute(self, sql, values): queries.append((sql, values))
+            def executemany(self, sql, values):
+                for params in values: self.execute(sql, params)
             def fetchall(self): return rows
         scope = functions("db.py", ["reconcile_product_urls"], {})
         conflicts = scope["reconcile_product_urls"](types.SimpleNamespace(cursor=Cursor, commit=lambda: None), 1)

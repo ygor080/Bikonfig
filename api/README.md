@@ -349,3 +349,8 @@ campo é independente de `updated_at` e `stock_checked_at`.
 
 Referências: [GitHub Actions: schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onschedule)
 e [controle de concorrência](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency).
+
+## Operação atual do scraper
+
+A revisão de 18/11/2026 exige a migração 043 e usa classificação auditável.
+Consulte [preparação e limites](../docs/scraper-final.md) antes de executar.

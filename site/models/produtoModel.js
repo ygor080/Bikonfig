@@ -236,6 +236,7 @@ class ProdutoModel {
                 NULLIF(BTRIM(p.manufacturer), '') AS fabricante, s.name AS loja,
                 p.is_active AS ativo, p.in_stock AS em_estoque, p.stock_checked_at AS estoque_verificado_em,
                 p.specs, p.ai_confidence AS confianca, p.is_optional AS opcional,
+                to_jsonb(p)->'scrape_assessment' AS analise_coleta,
                 c.slug AS categoria_atual, c.name AS categoria_atual_nome
             FROM products p
             JOIN sources s ON s.id = p.source_id

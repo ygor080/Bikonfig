@@ -62,7 +62,7 @@ Falhas mantêm código de saída diferente de zero, visível no Actions. Use as
 notificações de falha do GitHub para sua conta; não foi configurado envio de
 mensagens a terceiros pelo projeto.
 
-## Evidências e pendências de 17/11/2026
+## Evidências anteriores de 17/11/2026
 
 - A consulta somente de leitura ao banco configurado localmente encontrou
   zero execuções em `scrape_runs`.
@@ -77,3 +77,74 @@ mensagens a terceiros pelo projeto.
 Teste: `python -B -X utf8 -m unittest discover -s api/tests` e
 `npm --prefix site test`. As execuções integradas do painel usam PostgreSQL
 temporário, incluindo autorização administrativa e escape dos dados exibidos.
+
+## Progresso no terminal
+
+`py api/run_scheduled_scrape.py` mostra o início da fonte, páginas encontradas
+ e cada produto/variante salvo (`Salvo N/total: nome`), sem esperar a coleta
+inteira terminar. Durante a chamada de IA de um item pode haver uma pausa.
+O histórico em `/admin/coletas` continua ativo e os limites de tempo permanecem.
+Erros brutos de banco/serviços não são publicados no terminal pelo agendador.
+A alteração vale para novas execuções; processos já iniciados precisam terminar.
+
+## Tratamento de limite de acesso (429)
+
+A coleta Shopify respeita `Retry-After` em segundos ou data HTTP. Sem esse
+cabeçalho, espera 30 e 60 segundos, com no máximo três consultas por página.
+Uma espera acima de 120 segundos ou além do orçamento de espera interrompe a
+coleta sem tentar antes do prazo informado. Entre páginas, aguarda de 2 a 5
+segundos. A identificação usa o site e o contato reais do Bikonfig.
+
+O terminal e o histórico agora distinguem `http_429`, `http_403`, `http_404`,
+`tls_error`, `connection_error` e `invalid_json`. A assinatura
+`local_rate_limited` não identifica, por si só, quem impôs a restrição.
+Não há troca de IP, disfarce de navegador ou desativação de HTTPS.
+
+Para diagnosticar UMA consulta de dois produtos, sem banco e sem IA:
+
+```powershell
+py api/http_coleta.py --url "https://pedalokos.com.br/collections/componentes"
+```
+
+Para a coleta completa, o comando continua `py api/run_scheduled_scrape.py`.
+O diagnóstico não precisa de credenciais. Uma recusa persistente do servidor
+continua impedindo a coleta. A atualização não garante liberação da loja.
+Ainda não há retomada persistente por página: uma nova execução recomeça a
+consulta da coleção. Produtos já confirmados no banco permanecem salvos.
+
+## Importar JSON salvo no navegador
+
+Se a coleção abre no navegador, salve a resposta JSON original com Ctrl+S
+como `pedalokos-pagina1.json` na raiz do projeto. Se o navegador oferecer
+opções, use o arquivo JSON original, sem formatar nem salvar como HTML.
+Confirme que o arquivo começa com `{"products":` e pertence à coleção indicada.
+
+```powershell
+py -u api/scraper.py --url "https://pedalokos.com.br/collections/componentes" --arquivo-json "pedalokos-pagina1.json"
+```
+
+O modo local não consulta a loja. Ele usa a mesma classificação por IA e
+salva os produtos/variantes no banco, com as mesmas regras de revisão. Exige
+as dependências e credenciais de `api/.env`. Consome créditos da OpenAI.
+O comando direto também registra a execução em `/admin/coletas` e compartilha
+o bloqueio de concorrência com o agendador.
+Uma página não equivale ao catálogo inteiro. Para páginas adicionais, salve
+as respostas com `page=2`, `page=3` etc. e informe os arquivos juntos após
+`--arquivo-json`, todos da mesma coleção e loja. Até 20 arquivos de 32 MB,
+com até 250 produtos por arquivo. A data de modificação do arquivo serve
+como referência de captura, não como confirmação de preço atual da loja.
+Arquivos não informados não são buscados. O modo não resolve a recusa HTTP
+da coleta automática. Confira a origem dos arquivos antes de importar.
+
+## Revisão final do scraper
+
+Antes de executar novas importações, confira a migração 043 e as orientações
+em [scraper-final.md](scraper-final.md). O guia descreve cache, auditoria,
+relatórios e os limites que ainda dependem das lojas e da IA.
+
+## Validação local em 07/12/2026
+
+- 71 testes Python do scraper passaram.
+- 184 testes Node do site passaram.
+- O ensaio integrado criou um PostgreSQL temporário com dados sintéticos e passou na migração 043, auditoria, reimportação, cache, histórico, preservação de revisão manual, concorrência e rejeição de dados antigos. O banco temporário foi removido ao final.
+- Não foi iniciada coleta real, chamada à IA, acesso ao Supabase ou verificação dos secrets do GitHub. A coleta completa e a falha TLS anteriormente observada continuam pendentes de validação real.

@@ -112,7 +112,7 @@ class ProductContextTests(unittest.TestCase):
         def create(**kwargs):
             captured.append(kwargs)
             return types.SimpleNamespace(choices=[types.SimpleNamespace(message=types.SimpleNamespace(content=json.dumps(
-                self.valid_result({'aro': '29'}, {'aro': 'aro 29'}))))])
+                {**self.valid_result({}, {}), 'specs':[{'chave':'aro','valor':'29','evidencia':'aro 29'}]})))])
         scope = functions('ai_categorizer.py', ['categorize_product'], {
             'json': json, 'client': types.SimpleNamespace(chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create))),
             'MODEL_NAME': 'modelo-teste', 'SYSTEM_PROMPT': 'Classifique dados.', 'CATEGORIAS_VALIDAS': ['pneus']})
@@ -121,7 +121,9 @@ class ProductContextTests(unittest.TestCase):
         self.assertEqual(payload['description'], 'aro 29')
         self.assertEqual(payload['technical_attributes'], {'aro': '29'})
         self.assertEqual(payload['variant_options'], {'Cor': 'Azul'})
-        self.assertIn('evidencias', captured[0]['messages'][0]['content'])
+        self.assertIn('evidencia', captured[0]['messages'][0]['content'])
+        self.assertEqual(captured[0]['response_format']['type'], 'json_schema')
+        self.assertNotIn('reasoning_effort', captured[0])
         self.assertEqual(result['specs'], {'aro': '29'})
 
     def test_pipeline_keeps_source_context_and_routes_incomplete_input_to_review(self):

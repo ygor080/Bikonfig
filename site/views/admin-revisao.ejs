@@ -75,6 +75,21 @@
                                         A coleta continua atualizando preço, estoque e dados da oferta.
                                     </p>
                                 <% } %>
+                                <% if (p.motivosRevisao?.length) { %>
+                                    <div class="admin-card__meta">
+                                        <strong>Motivos da última análise automática:</strong>
+                                        <ul><% p.motivosRevisao.forEach(function(motivo) { %><li><%= motivo %></li><% }); %></ul>
+                                        <p>Confira os dados na loja. A análise automática não substitui a revisão manual.</p>
+                                    </div>
+                                <% } else { %>
+                                    <p class="admin-card__meta">Este registro não tem motivos detalhados de análise disponíveis.</p>
+                                <% } %>
+                                <% if (p.evidenciasRevisao?.length) { %>
+                                    <details class="admin-card__meta">
+                                        <summary>Trechos usados para extrair as especificações</summary>
+                                        <ul><% p.evidenciasRevisao.forEach(function(evidencia) { %><li><strong><%= evidencia.chave %>:</strong> <%= evidencia.trecho %></li><% }); %></ul>
+                                    </details>
+                                <% } %>
                                 <% if (p.duplicate_of) { %><p class="admin-card__meta">Possível duplicata do produto <%= p.duplicate_of %>. Este registro não é oferecido para seleção; seus vínculos e histórico foram preservados.</p><% } %>
                                 <p class="admin-card__meta">
                                     Loja: <%= p.loja %> · R$ <%= p.preco.toFixed(2) %>
@@ -84,7 +99,7 @@
                                 </p>
                                 <p class="admin-card__meta">
                                     <%= p.category_manually_reviewed ? 'Categoria revisada' : 'Categoria da IA' %>: <strong><%= p.categoria_atual_nome || '(nenhuma)' %></strong>
-                                    · Confiança da última coleta:
+                                    · Confiança informada pela IA (não garante acerto):
                                     <strong class="<%= (p.confianca ?? 0) < 0.5 ? 'admin-confianca--baixa' : 'admin-confianca--media' %>">
                                         <%= p.confianca !== null ? Math.round(p.confianca * 100) + '%' : '—' %>
                                     </strong>

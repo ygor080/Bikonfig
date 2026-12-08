@@ -14,6 +14,8 @@ sys.path.insert(0, str(API))
 from product_identity import normalize_product_url, deduplicate_products
 from product_context import prepare_product_context
 from spec_evidence import validate_categorization
+from http_coleta import get_response, ColetaHTTPError
+from classificacao import CategorizationError, provider_error, response_format, parse_classification, input_fingerprint, assessment
 
 
 def functions(filename, names, namespace):
@@ -24,6 +26,23 @@ def functions(filename, names, namespace):
     namespace.setdefault('validate_categorization', validate_categorization)
     namespace.setdefault('datetime', datetime)
     namespace.setdefault('timezone', timezone)
+    namespace.setdefault('json', json)
+    namespace.setdefault('get_response', get_response)
+    namespace.setdefault('ColetaHTTPError', ColetaHTTPError)
+    for key, value in {'CategorizationError':CategorizationError,'provider_error':provider_error,'response_format':response_format,
+                       'parse_classification':parse_classification,'input_fingerprint':input_fingerprint,'assessment':assessment,
+                       'MODEL_NAME':'modelo-teste','CATEGORIAS_VALIDAS':['pneus','quadro','outros']}.items():
+        namespace.setdefault(key,value)
+    class Report:
+        def __init__(self,*args): self.data={'review':0,'failures':0}
+        def item(self,name,status,*args): self.data['review'] += int(status=='review')
+        def finish(self,status): pass
+    namespace.setdefault('RunReport',Report)
+    if filename == 'scraper.py' and 'scrape_and_store' in names:
+        database=namespace.get('db')
+        if database is not None:
+            if not hasattr(database,'ensure_scraper_schema'): database.ensure_scraper_schema=lambda *a:None
+            if not hasattr(database,'get_cached_assessment'): database.get_cached_assessment=lambda *a:None
     tree = ast.parse((API / filename).read_text(encoding="utf-8-sig"))
     selected = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
     for node in selected:
