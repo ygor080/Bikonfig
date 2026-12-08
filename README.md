@@ -1,7 +1,7 @@
 # Bikonfig (projeto único)
 
 Guias: [uso](docs/guia-de-uso.md), [produção](docs/producao.md),
-[compatibilidade](docs/compatibilidade-etapa4.md),
+[compatibilidade](docs/compatibilidade-etapa4.md), [acessibilidade](docs/acessibilidade-etapa6.md),
 [coleta](docs/coleta-automatica.md), [qualidade](docs/qualidade-catalogo.md),
 [desempenho](docs/desempenho.md) e [validação final](docs/validacao-final.md).
 Preparação da próxima autenticação: [Firebase](docs/firebase.md).

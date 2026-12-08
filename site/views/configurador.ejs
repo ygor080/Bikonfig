@@ -57,7 +57,7 @@
                                     data-subcategoria="<%= sub.slug %>"
                                     data-nome="<%= sub.nome %>">
                                     <span class="config-nome-categoria"><span><%= sub.nome %></span><span class="config-obrigatorio" data-obrigatorio="<%= sub.slug %>" role="img" hidden></span></span>
-                                    <span class="config-check" data-check="<%= sub.slug %>" aria-hidden="true"></span><span class="texto-acessivel config-check-status" data-check-status="<%= sub.slug %>">Nenhuma peça selecionada.</span>
+                                    <span class="config-check" data-check="<%= sub.slug %>" aria-hidden="true"></span><span class="texto-acessivel config-check-status" data-check-status="<%= sub.slug %>" aria-live="polite" aria-atomic="true">Nenhuma peça selecionada.</span>
                                 </button>
                             </li>
                         <% }); %>

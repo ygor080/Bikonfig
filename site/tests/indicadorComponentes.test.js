@@ -25,6 +25,21 @@ async function abrir(t, relatorio, falha = false) {
     } };
 }
 
+test('configurador informa seleção para tecnologias assistivas', async t => {
+    const r = await abrir(t, { status: 'incompleta', selecionados: 0, total: 2, faltantes: [], confirmar: [] });
+    const titulo = r.d.querySelector('main.config-wrapper > h1');
+    const ilustracao = r.d.getElementById('bikeSvg');
+    const status = r.d.querySelector('[data-check-status="quadro"]');
+    assert.equal(titulo.textContent, 'Configurador de bicicletas');
+    assert.equal(ilustracao.getAttribute('aria-hidden'), 'true');
+    assert.equal(ilustracao.getAttribute('focusable'), 'false');
+    assert.equal(r.d.querySelector('[data-check="quadro"]').getAttribute('aria-hidden'), 'true');
+    assert.equal(status.getAttribute('aria-live'), 'polite');
+    assert.equal(status.getAttribute('aria-atomic'), 'true');
+    assert.equal(status.textContent, 'Nenhuma peça selecionada.');
+    await r.selecionar();
+    assert.equal(status.textContent, 'Peça selecionada.');
+});
 test('indicador fica compacto e detalhes fechados; clique abre e fecha sem perder a lista', async t => {
     const r = await abrir(t, { status: 'incompleta', selecionados: 1, total: 3,
         faltantes: [{ nome: 'Garfo' }, { nome: '<img src=x onerror=alert(1)>' }], confirmar: [], observacao: 'Confira com um profissional.' });
