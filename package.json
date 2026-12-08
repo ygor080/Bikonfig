@@ -6,7 +6,8 @@
   "scripts": {
     "site": "npm --prefix site run dev",
     "api": "npm --prefix api run api",
-    "dev": "concurrently -n SITE,API -c green,cyan \"npm run site\" \"npm run api\""
+    "dev": "concurrently -n SITE,API -c green,cyan \"npm run site\" \"npm run api\"",
+    "test": "npm --prefix site test"
   },
   "devDependencies": {
     "concurrently": "^10.0.4"

@@ -414,7 +414,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function atualizarStatusAcessivel(sub, mensagem) {
-        const status = configMenu.querySelector('[data-check-status="' + CSS.escape(sub) + '"]');
+        const status = Array.from(configMenu.querySelectorAll('.config-check-status')).find(function (el) { return el.dataset.checkStatus === sub; });
         if (status) status.textContent = mensagem;
     }
 
