@@ -1,6 +1,7 @@
 # Bikonfig (projeto único)
 
 Guias: [uso](docs/guia-de-uso.md), [produção](docs/producao.md),
+[compatibilidade](docs/compatibilidade-etapa4.md),
 [coleta](docs/coleta-automatica.md), [qualidade](docs/qualidade-catalogo.md),
 [desempenho](docs/desempenho.md) e [validação final](docs/validacao-final.md).
 Preparação da próxima autenticação: [Firebase](docs/firebase.md).
@@ -37,6 +38,7 @@ psql "$DATABASE_URL" -f database/schema.sql
 Para um banco existente, aplique as migrações pendentes de
 `database/migrations/` em ordem. O schema completo também contém ajustes
 de categorias e regras; reserve-o para inicializar uma base nova.
+A migração `database/migrations/044_regras_compatibilidade.sql` deve ser aplicada uma vez em bancos existentes ou recém-criados para habilitar as verificações adicionais.
 
 ### 2. Variáveis de ambiente
 
