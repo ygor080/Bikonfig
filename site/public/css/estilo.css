@@ -715,7 +715,7 @@ input:focus-visible {
 
 @media (max-width: 768px) {
     .container {
-        padding: 0 16px;
+        padding: 0 14px;
     }
 
     .recursos {
@@ -732,19 +732,28 @@ input:focus-visible {
     }
 
     .hero {
-        padding: 40px 20px;
+        padding: 28px 16px;
+        margin-bottom: 24px;
     }
 
     .hero h1 {
-        font-size: 27px;
+        font-size: 25px;
+        margin-bottom: 10px;
+    }
+
+    .hero p {
+        font-size: 15px;
+        margin-bottom: 18px;
     }
 
     .catalogo-header h1 {
-        font-size: 24px;
+        font-size: 22px;
     }
 
     .grid-produtos {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin: 16px 0;
     }
 
     .login-box {
@@ -754,12 +763,138 @@ input:focus-visible {
     }
 
     .busca-form {
-        flex-direction: column;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        margin-bottom: 16px;
     }
 
-    .busca-form .btn-principal,
+    .busca-form input[type="search"] {
+        min-width: 0;
+        padding: 10px 11px;
+    }
+
+    .busca-form .btn-principal {
+        width: auto;
+        padding: 9px 12px;
+        font-size: 14px;
+    }
+
     .busca-form .btn-secundario {
+        grid-column: 1 / -1;
         width: 100%;
+        padding: 9px 12px;
+        font-size: 14px;
+    }
+
+    .catalogo-header {
+        margin: 18px 0 14px;
+    }
+
+    .catalogo-header > p {
+        font-size: 13px;
+    }
+
+    .monitor-preco {
+        gap: 5px;
+        padding: 5px 10px;
+        margin-top: 8px;
+        font-size: 12px;
+        line-height: 1.35;
+    }
+
+    .produto-card {
+        padding: 10px;
+        border-radius: 8px;
+    }
+
+    .produto-imagem {
+        aspect-ratio: 4 / 3;
+        padding: 8px;
+        margin-bottom: 8px;
+    }
+
+    .produto-card h3 {
+        font-size: 13px;
+        line-height: 1.3;
+        margin-bottom: 5px;
+    }
+
+    .produto-card .preco {
+        font-size: 18px;
+        line-height: 1.2;
+        margin: 5px 0;
+    }
+
+    .produto-card .fabricante,
+    .produto-card .loja {
+        font-size: 12px;
+        line-height: 1.3;
+        margin-bottom: 6px;
+    }
+
+    .produto-card .estoque {
+        margin-bottom: 8px;
+    }
+
+    .produto-card .em-estoque,
+    .produto-card .sem-estoque,
+    .produto-card .estoque-desconhecido {
+        font-size: 12px;
+        line-height: 1.3;
+    }
+
+    .produto-card .btn-adicionar {
+        min-height: 44px;
+        padding: 7px 5px;
+        font-size: 12px;
+        line-height: 1.2;
+    }
+
+    .catalogo-vazio {
+        padding: 28px 16px;
+        margin: 16px 0;
+    }
+
+    .icone-estado {
+        width: 44px;
+        height: 44px;
+        margin-bottom: 12px;
+    }
+
+    .recursos {
+        gap: 10px;
+        margin: 22px 0;
+    }
+
+    .recurso {
+        padding: 14px;
+    }
+
+    .vantagens {
+        gap: 12px;
+        margin: 24px 0;
+    }
+
+    .vantagens div {
+        padding: 16px;
+    }
+
+    .vantagens h3 {
+        font-size: 17px;
+        margin-bottom: 8px;
+    }
+
+    .acoes {
+        gap: 10px;
+        margin: 18px 0;
+    }
+
+}
+
+@media (max-width: 300px) {
+    .grid-produtos {
+        grid-template-columns: 1fr;
     }
 }
 
@@ -945,4 +1080,8 @@ button:disabled { cursor: not-allowed; opacity: 0.65; }
 @media (max-width: 768px) {
     .rodape { font-size: 14px; }
     .fabricante, .loja, .estoque-desconhecido, .em-estoque, .sem-estoque { font-size: 14px; }
+    .cabecalho { padding: 10px 0; }
+    .logo { gap: 8px; font-size: 20px; }
+    .logo-imagem { width: 32px; height: 32px; }
+    .rodape { padding: 14px 0; margin-top: 24px; }
 }

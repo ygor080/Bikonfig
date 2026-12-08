@@ -380,28 +380,78 @@
 @media (max-width: 640px) {
     .config-wrapper {
         padding: 0 12px;
-        gap: 14px;
-        margin: 12px auto;
+        gap: 10px;
+        margin: 8px auto;
     }
 
-    .config-menu,
-    .config-orcamento {
-        max-height: 50vh;
-        padding: 14px;
+    .config-menu {
+        padding: 12px;
+    }
+
+    .config-menu-titulo {
+        font-size: 15px;
+        margin-bottom: 8px;
+    }
+
+    .config-central {
+        gap: 12px;
     }
 
     .config-visual {
-        padding: 14px;
+        padding: 10px;
+    }
+
+    #bikeSvg {
+        max-width: 280px;
     }
 
     .config-lista-pecas {
-        padding: 14px;
+        min-height: 88px;
+        padding: 12px;
+    }
+
+    .config-lista-vazio,
+    .config-orcamento-vazio {
+        padding: 12px 0;
+    }
+
+    .config-completude {
+        padding: 8px;
+        margin-bottom: 8px;
     }
 
     .config-posicao-switch {
-        flex-direction: column;
+        flex-direction: row;
+        gap: 6px;
     }
-    .config-orcamento { max-height: none; }
+
+    .config-posicao-btn {
+        min-width: 0;
+        padding: 8px 5px;
+        font-size: 13px;
+    }
+
+    .config-orcamento {
+        padding: 12px;
+    }
+
+    .config-orcamento-lista {
+        max-height: 210px;
+    }
+
+    .config-total {
+        padding: 8px 0;
+        margin-bottom: 8px;
+    }
+
+    .config-total strong {
+        font-size: 19px;
+    }
+
+    .config-orcamento .btn-principal,
+    .config-orcamento .btn-secundario {
+        margin-bottom: 7px;
+    }
 }
 
 .config-atalhos { display: none; }
@@ -412,7 +462,7 @@
 .config-grupo.aberto .config-subitens { max-height: none; }
 
 @media (max-width: 1024px) {
-    .pagina-configurador { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+    .pagina-configurador { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
     .config-atalhos {
         display: flex;
         position: fixed;
@@ -420,8 +470,8 @@
         left: 0;
         right: 0;
         z-index: 110;
-        gap: 6px;
-        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+        gap: 4px;
+        padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
         background: #fff;
         border-top: 1px solid var(--borda);
         box-shadow: 0 -3px 12px #0000000d;
@@ -434,7 +484,7 @@
         align-items: center;
         justify-content: center;
         text-align: center;
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 600;
         color: var(--tinta);
         background: var(--fundo);
@@ -443,6 +493,13 @@
     }
     .config-atalhos a:last-child { background: var(--laranja-escuro); color: #fff; }
     .config-grupo-btn, .config-subitem-btn, .config-posicao-btn { min-height: 44px; }
+}
+
+@media (max-width: 640px) {
+    .config-atalhos a {
+        min-height: 44px;
+        padding: 4px;
+    }
 }
 
 .config-nome-categoria { display: inline-flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
