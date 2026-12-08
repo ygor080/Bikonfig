@@ -38,6 +38,7 @@
         <a href="#configResumo">Resumo e salvar</a>
     </nav>
     <main class="config-wrapper">
+        <h1 class="texto-acessivel">Configurador de bicicletas</h1>
         <aside class="config-menu" id="configMenu" tabindex="-1" aria-labelledby="configTituloCategorias" data-usuario-id="<%= usuario.id %>" data-completude-inicial="<%= JSON.stringify(typeof completudeInicial !== 'undefined' ? completudeInicial : null) %>">
             <h2 class="config-menu-titulo" id="configTituloCategorias">Categorias de peças</h2>
             <p class="config-legenda-pendencias">Bolinha vermelha: componente essencial pendente. Algumas categorias são alternativas.</p>
@@ -56,7 +57,7 @@
                                     data-subcategoria="<%= sub.slug %>"
                                     data-nome="<%= sub.nome %>">
                                     <span class="config-nome-categoria"><span><%= sub.nome %></span><span class="config-obrigatorio" data-obrigatorio="<%= sub.slug %>" role="img" hidden></span></span>
-                                    <span class="config-check" data-check="<%= sub.slug %>"></span>
+                                    <span class="config-check" data-check="<%= sub.slug %>" aria-hidden="true"></span><span class="texto-acessivel config-check-status" data-check-status="<%= sub.slug %>">Nenhuma peça selecionada.</span>
                                 </button>
                             </li>
                         <% }); %>
@@ -67,7 +68,7 @@
 
         <section class="config-central">
             <div class="config-visual" id="configVisual">
-                <svg viewBox="0 0 600 320" id="bikeSvg" xmlns="http://www.w3.org/2000/svg">
+                <svg viewBox="0 0 600 320" id="bikeSvg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                     <circle id="parte-roda-traseira" cx="140" cy="230" r="70" fill="none" stroke="#ccc" stroke-width="10"/>
                     <circle id="parte-roda-dianteira" cx="460" cy="230" r="70" fill="none" stroke="#ccc" stroke-width="10"/>
                     <polyline id="parte-quadro" points="140,230 260,110 380,110 460,230 260,110 300,230 140,230"

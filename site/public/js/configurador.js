@@ -413,6 +413,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (el) el.classList.add('parte-selecionada');
     }
 
+    function atualizarStatusAcessivel(sub, mensagem) {
+        const status = configMenu.querySelector('[data-check-status="' + CSS.escape(sub) + '"]');
+        if (status) status.textContent = mensagem;
+    }
+
     function atualizarCheckMenu() {
         configMenu.querySelectorAll('.config-check').forEach(function (span) {
             const sub = span.dataset.check;
@@ -421,17 +426,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 const traseira = !!selecionadas[sub + '::traseira'];
                 span.classList.toggle('marcado', dianteira && traseira);
                 span.classList.toggle('parcial', (dianteira || traseira) && !(dianteira && traseira));
+                atualizarStatusAcessivel(sub, dianteira && traseira ? 'Peças dianteira e traseira selecionadas.' : (dianteira || traseira ? 'Uma peça selecionada; falta completar a outra posição.' : 'Nenhuma peça selecionada.'));
             } else if (CATEGORIAS_MULTIPLAS.includes(sub)) {
                 const temAlgum = Object.keys(selecionadas).some(k => k.indexOf(sub + '::') === 0);
                 span.classList.toggle('marcado', temAlgum);
                 span.classList.remove('parcial');
+                atualizarStatusAcessivel(sub, temAlgum ? 'Uma ou mais peças selecionadas.' : 'Nenhuma peça selecionada.');
             } else {
                 span.classList.toggle('marcado', !!selecionadas[sub]);
                 span.classList.remove('parcial');
+                atualizarStatusAcessivel(sub, selecionadas[sub] ? 'Peça selecionada.' : 'Nenhuma peça selecionada.');
             }
         });
     }
-
     let versaoOrcamento = 0;
 
     function mostrarCompletude(relatorio) {
@@ -864,6 +871,7 @@ document.addEventListener('DOMContentLoaded', function () {
             await carregarPecaDoCatalogo(parametrosDaUrl.get('produto'), parametrosDaUrl.get('subcategoria'));
         }
     }
+    atualizarCheckMenu();
     try {
         const inicial = JSON.parse(configMenu.dataset.completudeInicial || 'null');
         if (inicial) mostrarCompletude(inicial);

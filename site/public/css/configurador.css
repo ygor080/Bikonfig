@@ -52,7 +52,7 @@
 }
 
 .config-grupo-seta {
-    color: var(--laranja);
+    color: var(--laranja-texto);
     transition: transform 0.2s ease;
 }
 
@@ -77,7 +77,7 @@
     background: none;
     border: none;
     padding: 8px 8px 8px 16px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--texto-suave);
     cursor: pointer;
     display: flex;
@@ -89,12 +89,12 @@
 
 .config-subitem-btn:hover {
     background: var(--laranja-claro);
-    color: var(--laranja);
+    color: var(--laranja-texto);
 }
 
 .config-subitem-btn.ativo {
     background: var(--laranja-claro);
-    color: var(--laranja);
+    color: var(--laranja-texto);
     font-weight: 600;
 }
 
@@ -107,7 +107,7 @@
 }
 
 .config-check.marcado {
-    background: var(--laranja);
+    background: var(--laranja-texto);
 }
 
 .config-check.parcial {
@@ -120,7 +120,7 @@
 }
 
 .config-posicao-aviso {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--texto-suave);
     margin: 4px 0 12px;
 }
@@ -141,15 +141,15 @@
     border-radius: 6px;
     background: #fff;
     color: var(--texto-suave);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     transition: border-color var(--transicao), color var(--transicao), background var(--transicao);
 }
 
 .config-posicao-btn.ativo {
-    border-color: var(--laranja);
-    color: var(--laranja);
+    border-color: var(--laranja-texto);
+    color: var(--laranja-texto);
     background: var(--laranja-claro);
 }
 
@@ -162,7 +162,7 @@
 }
 
 .config-posicao-check.marcado {
-    background: var(--laranja);
+    background: var(--laranja-texto);
 }
 
 .config-central {
@@ -196,8 +196,8 @@
 }
 
 .config-visual-aviso {
-    font-size: 12px;
-    color: #a39c94;
+    font-size: 14px;
+    color: var(--texto-suave);
     margin-top: 10px;
 }
 
@@ -216,7 +216,7 @@
 }
 
 .config-lista-vazio {
-    color: #a39c94;
+    color: var(--texto-suave);
     font-size: 14px;
     text-align: center;
     padding: 20px 0;
@@ -231,8 +231,8 @@
     top: 8px;
     right: 8px;
     background: #fff3e0;
-    color: var(--laranja);
-    font-size: 11px;
+    color: var(--laranja-texto);
+    font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -242,7 +242,7 @@
 }
 
 .config-produto-card.selecionado {
-    border-color: var(--laranja);
+    border-color: var(--laranja-texto);
     box-shadow: 0 0 0 1px var(--laranja);
 }
 
@@ -258,7 +258,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
     padding: 8px 0;
     border-bottom: 1px solid #f0ece6;
     color: var(--tinta);
@@ -278,7 +278,7 @@
 }
 
 .config-orcamento-vazio {
-    color: #a39c94;
+    color: var(--texto-suave);
     text-align: center;
     padding: 20px 0;
 }
@@ -286,7 +286,7 @@
 .consulta-preco {
     display: block;
     margin-top: 3px;
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.4;
     color: #746c61;
 }
@@ -307,7 +307,7 @@
     margin-bottom: 12px;
     border: 1px solid #e8dfd3;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .config-completude ul { padding-left: 18px; margin: 8px 0; }
@@ -330,8 +330,8 @@
 
 .config-aviso-compat {
     background: #fff3e0;
-    color: #b35c00;
-    font-size: 12px;
+    color: var(--laranja-texto);
+    font-size: 14px;
     padding: 8px;
     border-radius: 4px;
     margin-bottom: 6px;
@@ -350,7 +350,7 @@
 }
 
 .config-total strong {
-    color: var(--laranja);
+    color: var(--laranja-texto);
     font-size: 22px;
 }
 
@@ -407,7 +407,7 @@
 .config-atalhos { display: none; }
 .config-wrapper > *, .config-orcamento-lista li span { min-width: 0; overflow-wrap: anywhere; }
 #configMenu, #configListaPecas, #configResumo { scroll-margin-top: 90px; }
-#configEdicao, #configRascunho { font-size: 13px; line-height: 1.5; margin-bottom: 12px; }
+#configEdicao, #configRascunho { font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
 .config-subitens[hidden] { display: none; }
 .config-grupo.aberto .config-subitens { max-height: none; }
 
@@ -434,21 +434,27 @@
         align-items: center;
         justify-content: center;
         text-align: center;
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 600;
         color: var(--tinta);
         background: var(--fundo);
         border-radius: 6px;
         text-decoration: none;
     }
-    .config-atalhos a:last-child { background: var(--laranja); color: #fff; }
+    .config-atalhos a:last-child { background: var(--laranja-escuro); color: #fff; }
     .config-grupo-btn, .config-subitem-btn, .config-posicao-btn { min-height: 44px; }
 }
 
 .config-nome-categoria { display: inline-flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
 .config-obrigatorio { display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #c62828; }
 .config-obrigatorio[hidden] { display: none; }
-.config-detalhes-componentes { border: 0; background: transparent; color: var(--laranja); cursor: pointer; text-decoration: underline; font: inherit; font-size: 12px; }
+.config-detalhes-componentes { min-height: 44px; padding: 6px 8px; border: 0; background: transparent; color: var(--laranja-texto); cursor: pointer; text-decoration: underline; font: inherit; font-size: 14px; }
 
-.config-legenda-pendencias { font-size: 12px; line-height: 1.5; color: var(--texto-suave); margin-bottom: 12px; }
+.config-legenda-pendencias { font-size: 14px; line-height: 1.5; color: var(--texto-suave); margin-bottom: 12px; }
 @media (max-width: 1024px) { .config-menu { max-height: none; overflow: visible; } .config-posicao-btn { min-height: 44px; } }
+
+@media (max-width: 768px) {
+    .config-subitem-btn, .config-posicao-btn, .config-posicao-aviso, .config-visual-aviso,
+    .config-completude, .config-aviso-compat, .config-legenda-pendencias, .config-orcamento-lista li,
+    .consulta-preco, .config-detalhes-componentes, #configEdicao, #configRascunho { font-size: 14px; }
+}

@@ -2,7 +2,10 @@
     --fonte-corpo: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
     --fonte-display: 'Rajdhani', 'Segoe UI', Roboto, Arial, sans-serif;
     --laranja: #ff6600;
-    --laranja-escuro: #e55a00;
+    --laranja-escuro: #b94300;
+    --laranja-hover: #a84300;
+    --laranja-texto: #a84300;
+    --foco: #155e75;
     --laranja-claro: #fff0e6;
     --tinta: #24211d;
     --texto-suave: #6b6560;
@@ -83,7 +86,7 @@ a {
     font-size: 24px;
     font-weight: 700;
     letter-spacing: 0.02em;
-    color: var(--laranja);
+    color: var(--laranja-texto);
     text-decoration: none;
 }
 
@@ -103,7 +106,7 @@ a {
 
 .nav a:hover,
 .nav a:focus-visible {
-    color: var(--laranja);
+    color: var(--laranja-texto);
 }
 
 .form-sair { display: inline; margin: 0; }
@@ -113,13 +116,13 @@ a {
 }
 
 .usuario-nome {
-    color: var(--laranja);
+    color: var(--laranja-texto);
     font-weight: 600;
     font-size: 14px;
 }
 
 .sair {
-    color: #a39c94 !important;
+    color: var(--texto-suave) !important;
 }
 
 .menu-toggle {
@@ -128,8 +131,8 @@ a {
     justify-content: center;
     align-items: center;
     gap: 4px;
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     background: none;
     border: 1px solid var(--borda);
     border-radius: 8px;
@@ -172,7 +175,7 @@ a {
 }
 
 .btn-principal {
-    background: var(--laranja);
+    background: var(--laranja-escuro);
     color: #fff;
     border: none;
     padding: 12px 20px;
@@ -188,8 +191,8 @@ a {
 
 .btn-secundario {
     background: #fff;
-    color: var(--laranja);
-    border: 1.5px solid var(--laranja);
+    color: var(--laranja-texto);
+    border: 1.5px solid var(--laranja-texto);
     padding: 10.5px 20px;
 }
 
@@ -204,7 +207,7 @@ a {
 a:focus-visible,
 button:focus-visible,
 input:focus-visible {
-    outline: 2px solid var(--laranja);
+    outline: 2px solid var(--foco);
     outline-offset: 2px;
 }
 
@@ -256,7 +259,7 @@ input:focus-visible {
 
 .form-login input:focus {
     outline: none;
-    border-color: var(--laranja);
+    border-color: var(--laranja-texto);
 }
 
 .campo-label {
@@ -376,7 +379,7 @@ input:focus-visible {
 }
 
 .info-demo a {
-    color: var(--laranja);
+    color: var(--laranja-texto);
     font-weight: 600;
     text-decoration: none;
 }
@@ -438,7 +441,7 @@ input:focus-visible {
 
 .busca-form input[type="search"]:focus {
     outline: none;
-    border-color: var(--laranja);
+    border-color: var(--laranja-texto);
 }
 
 .catalogo-vazio {
@@ -454,7 +457,7 @@ input:focus-visible {
     width: 56px;
     height: 56px;
     margin: 0 auto 20px;
-    color: var(--laranja);
+    color: var(--laranja-texto);
 }
 
 .icone-estado svg {
@@ -502,7 +505,7 @@ input:focus-visible {
     padding: 20px 0;
     margin-top: 60px;
     text-align: center;
-    color: #a39c94;
+    color: var(--texto-suave);
     font-size: 12px;
 }
 
@@ -546,7 +549,7 @@ input:focus-visible {
 }
 
 .vantagens h3 {
-    color: var(--laranja);
+    color: var(--laranja-texto);
     margin-bottom: 12px;
     font-size: 19px;
 }
@@ -609,7 +612,7 @@ input:focus-visible {
     font-family: var(--fonte-display);
     font-size: 22px;
     font-weight: 700;
-    color: var(--laranja);
+    color: var(--laranja-texto);
     margin: 8px 0;
 }
 
@@ -640,7 +643,7 @@ input:focus-visible {
     text-align: center;
     text-decoration: none;
     font-family: var(--fonte-display);
-    background: var(--laranja);
+    background: var(--laranja-escuro);
     color: white;
     border: none;
     padding: 9px 16px;
@@ -865,7 +868,7 @@ input:focus-visible {
 }
 
 .bk-modal__input:focus-visible {
-    outline: 2px solid var(--laranja);
+    outline: 2px solid var(--foco);
     outline-offset: 1px;
 }
 
@@ -908,7 +911,7 @@ input:focus-visible {
 }
 
 select:focus-visible, textarea:focus-visible, [tabindex="-1"]:focus-visible {
-    outline: 2px solid var(--laranja);
+    outline: 2px solid var(--foco);
     outline-offset: 3px;
 }
 .produto-card h3, .usuario-nome, .admin-card__nome, .bk-modal { overflow-wrap: anywhere; }
@@ -925,7 +928,7 @@ button:disabled { cursor: not-allowed; opacity: 0.65; }
 .auth-alternativa::before, .auth-alternativa::after { content: ''; height: 1px; background: #ddd; flex: 1; }
 .btn-google { width: 100%; min-height: 44px; padding: 12px 16px; border: 1px solid #777; border-radius: 6px; background: #fff; color: #222; font: inherit; font-weight: 600; cursor: pointer; }
 .btn-google:hover { background: #f5f5f5; }
-.btn-google:focus-visible { outline: 3px solid #ff6b00; outline-offset: 3px; }
+.btn-google:focus-visible { outline: 3px solid var(--foco); outline-offset: 3px; }
 .auth-google-aviso { font-size: .8rem; line-height: 1.5; color: #666; margin: 10px 0 0; }
 
 .logo-imagem { display: block; width: 40px; height: 40px; object-fit: contain; border-radius: 8px; flex-shrink: 0; }
@@ -938,3 +941,8 @@ button:disabled { cursor: not-allowed; opacity: 0.65; }
 .pagina-privacidade { max-width: 820px; padding-top: 28px; padding-bottom: 36px; line-height: 1.7; }
 .pagina-privacidade h2 { margin-top: 24px; margin-bottom: 8px; }
 .rodape a { display: inline-block; margin-top: 8px; text-underline-offset: 3px; }
+
+@media (max-width: 768px) {
+    .rodape { font-size: 14px; }
+    .fabricante, .loja, .estoque-desconhecido, .em-estoque, .sem-estoque { font-size: 14px; }
+}
